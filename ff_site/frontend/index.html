@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Fantasy Football Rankings</title>
+<style>
+  body { font-family: Arial, sans-serif; margin: 2rem; }
+  table { border-collapse: collapse; width: 100%; margin-top: 1rem; }
+  th, td { border: 1px solid #ccc; padding: 4px 8px; text-align: left; }
+  th { background: #f0f0f0; }
+  .startable { background: #e6ffe6; }
+  #search-result { margin-top: 1rem; font-weight: bold; }
+</style>
+</head>
+<body>
+<h1>Fantasy Football Rankings</h1>
+
+<p><em>Note: this is a minimal working UI provided by the backend engineer
+so the app is runnable end-to-end. The frontend engineer (task 3) owns
+building out the full scoring/roster forms and polished styling.</em></p>
+
+<button id="compute-btn">Compute Rankings</button>
+
+<input id="search-box" type="text" placeholder="Search player..." />
+<div id="search-result"></div>
+
+<table id="rankings-table">
+  <thead>
+    <tr>
+      <th>#</th>
+      <th>Name</th>
+      <th>Pos</th>
+      <th>Team</th>
+      <th>Points</th>
+      <th>Pos Rank</th>
+      <th>Startable</th>
+    </tr>
+  </thead>
+  <tbody></tbody>
+</table>
+
+<script>
+let rankings = [];
+
+async function computeRankings() {
+  const defaultsResp = await fetch('/api/defaults');
+  const defaults = await defaultsResp.json();
+
+  const resp = await fetch('/api/rankings', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      scoring: defaults.scoring,
+      roster: defaults.roster,
+      season: defaults.season
+    })
+  });
+  rankings = await resp.json();
+  renderTable(rankings);
+}
+
+function renderTable(players) {
+  const tbody = document.querySelector('#rankings-table tbody');
+  tbody.innerHTML = '';
+  for (const p of players) {
+    const tr = document.createElement('tr');
+    if (p.startable) tr.classList.add('startable');
+    tr.innerHTML = `
+      <td>${p.overall_rank}</td>
+      <td>${p.name ?? ''}</td>
+      <td>${p.position ?? ''}</td>
+      <td>${p.team ?? ''}</td>
+      <td>${p.points}</td>
+      <td>${p.position_rank}</td>
+      <td>${p.startable ? 'Yes' : 'No'}</td>
+    `;
+    tbody.appendChild(tr);
+  }
+}
+
+document.getElementById('compute-btn').addEventListener('click', computeRankings);
+
+document.getElementById('search-box').addEventListener('input', (e) => {
+  const q = e.target.value.trim().toLowerCase();
+  const resultDiv = document.getElementById('search-result');
+  if (!q) { resultDiv.textContent = ''; return; }
+  const match = rankings.find(p => (p.name || '').toLowerCase().includes(q));
+  if (match) {
+    resultDiv.textContent = `${match.name} \u2192 ${match.points} pts, ${match.position}${match.position_rank}, #${match.overall_rank} overall`;
+  } else {
+    resultDiv.textContent = 'No match found.';
+  }
+});
+
+// Auto-load on page load.
+computeRankings();
+</script>
+</body>
+</html>

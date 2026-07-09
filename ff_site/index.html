@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fantasy Football Rankings</title>
+    <style>
+        body { font-family: sans-serif; margin: 20px; }
+        .container { display: flex; gap: 20px; }
+        .form-section { flex: 1; }
+        .form-section h2 { margin-top: 0; }
+        label { display: block; margin-bottom: 5px; }
+        input[type="number"], input[type="text"], select {
+            width: 100%;
+            padding: 8px;
+            margin-bottom: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            padding: 10px 15px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        button:hover { background-color: #0056b3; }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: left;
+        }
+        th { background-color: #f2f2f2; }
+        #player-search-results { margin-top: 10px; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <h1>Fantasy Football Rankings</h1>
+
+    <div class="container">
+        <div class="form-section">
+            <h2>Scoring Rules</h2>
+            <form id="scoring-rules-form">
+                <label for="pass_yd">Passing Yards (per 25 yd):</label>
+                <input type="number" id="pass_yd" name="pass_yd" value="1.0"><br>
+                <label for="pass_td">Passing Touchdown:</label>
+                <input type="number" id="pass_td" name="pass_td" value="4.0"><br>
+                <label for="int">Interception:</label>
+                <input type="number" id="int" name="int" value="-2.0"><br>
+                <label for="rush_yd">Rushing Yards (per 10 yd):</label>
+                <input type="number" id="rush_yd" name="rush_yd" value="1.0"><br>
+                <label for="rush_td">Rushing Touchdown:</label>
+                <input type="number" id="rush_td" name="rush_td=" value="6.0"><br>
+                <label for="rec_yd">Receiving Yards (per 10 yd):</label>
+                <input type="number" id="rec_yd" name="rec_yd" value="1.0"><br>
+                <label for="rec_td">Receiving Touchdown:</label>
+                <input type="number" id="rec_td" name="rec_td" value="6.0"><br>
+                <label for="rec">Reception:</label>
+                <input type="number" id="rec" name="rec" value="0.0"><br>
+                <label for="fg">Field Goal:</label>
+                <input type="number" id="fg" name="fg" value="3.0"><br>
+                <label for="xp">Extra Point:</label>
+                <input type="number" id="xp" name="xp" value="1.0"><br>
+            </form>
+        </div>
+
+        <div class="form-section">
+            <h2>Roster Requirements</h2>
+            <form id="roster-requirements-form">
+                <label for="qb_count">QB:</label>
+                <input type="number" id="qb_count" name="qb" value="1"><br>
+                <label for="rb_count">RB:</label>
+                <input type="number" id="rb_count" name="rb" value="2"><br>
+                <label for="wr_count">WR:</label>
+                <input type="number" id="wr_count" name="wr" value="2"><br>
+                <label for="te_count">TE:</label>
+                <input type="number" id="te_count" name="te" value="1"><br>
+                <label for="flex_count">FLEX:</label>
+                <input type="number" id="flex_count" name="flex" value="1"><br>
+            </form>
+            <label for="season">Season:</label>
+            <input type="text" id="season" name="season" value="2023"><br>
+            <button id="compute-button">Compute Rankings</button>
+
+            <h2>Player Search</h2>
+            <input type="text" id="player-search" placeholder="Search player name...">
+            <div id="player-search-results"></div>
+        </div>
+    </div>
+
+    <h2>Ranked Players</h2>
+    <table id="rankings-table">
+        <thead>
+            <tr>
+                <th>Overall Rank</th>
+                <th>Name</th>
+                <th>Position</th>
+                <th>Team</th>
+                <th>Points</th>
+                <th>Position Rank</th>
+                <th>Startable</th>
+            </tr>
+        </thead>
+        <tbody>
+            <!-- Player rankings will be inserted here -->
+        </tbody>
+    </table>
+
+    <script>
+        let allPlayers = [];
+
+        document.addEventListener(\'DOMContentLoaded\', () => {
+            fetchDefaults();
+            document.getElementById(\'compute-button\').addEventListener(\'click\', computeRankings);
+            document.getElementById(\'player-search\').addEventListener(\'input\', filterPlayers);
+        });
+
+        async function fetchDefaults() {
+            try {
+                const response = await fetch(\'/api/defaults\');
+                const data = await response.json();
+                
+                // Pre-fill scoring rules
+                for (const rule in data.scoring_rules) {
+                    const input = document.getElementById(rule);
+                    if (input) {
+                        input.value = data.scoring_rules[rule];
+                    }
+                }
+
+                // Pre-fill roster requirements
+                for (const position in data.roster_slots) {
+                    const input = document.getElementById(position + \'_count\');
+                    if (input) {
+                        input.value = data.roster_slots[position];
+                    }
+                }
+                
+                document.getElementById('season').value = data.season;
+
+            } catch (error) {
+                console.error('Error fetching defaults:', error);
+            }
+        }
+
+        async function computeRankings() {
+            const scoringRules = {};
+            document.querySelectorAll(\'#scoring-rules-form input\').forEach(input => {
+                scoringRules[input.name] = parseFloat(input.value);
+            });
+
+            const rosterSlots = {};
+            document.querySelectorAll(\'#roster-requirements-form input\').forEach(input => {
+                rosterSlots[input.name] = parseInt(input.value);
+            });
+            
+            const season = document.getElementById('season').value;
+
+            try {
+                const response = await fetch(\'/api/rankings\', {
+                    method: \'POST\',
+                    headers: {
+                        \'Content-Type\': \'application/json\'
+                    },
+                    body: JSON.stringify({
+                        scoring: scoringRules,
+                        roster: rosterSlots,
+                        season: season
+                    })
+                });
+                const data = await response.json();
+                allPlayers = data.rankings;
+                renderRankings(allPlayers);
+            } catch (error) {
+                console.error('Error computing rankings:', error);
+            }
+        }
+
+        function renderRankings(players) {
+            const tbody = document.querySelector(\'#rankings-table tbody\');
+            tbody.innerHTML = \'\';
+            players.forEach(player => {
+                const row = tbody.insertRow();
+                row.insertCell().textContent = player.overall_rank;
+                row.insertCell().textContent = player.name;
+                row.insertCell().textContent = player.position;
+                row.insertCell().textContent = player.team;
+                row.insertCell().textContent = player.points.toFixed(2);
+                row.insertCell().textContent = player.position_rank;
+                row.insertCell().textContent = player.startable ? 'Yes' : 'No';
+            });
+        }
+
+        function filterPlayers() {
+            const searchTerm = document.getElementById('player-search').value.toLowerCase();
+            const searchResultsDiv = document.getElementById('player-search-results');
+            searchResultsDiv.innerHTML = '';
+
+            if (searchTerm.length > 0) {
+                const foundPlayer = allPlayers.find(player => player.name.toLowerCase().includes(searchTerm));
+                if (foundPlayer) {
+                    searchResultsDiv.textContent = 
+                        `\${foundPlayer.name} → \${foundPlayer.points.toFixed(2)} pts, \
+                        \${foundPlayer.position}\${foundPlayer.position_rank}, \
+                        #\${foundPlayer.overall_rank} overall`;
+                } else {
+                    searchResultsDiv.textContent = 'No player found.';
+                }
+            }
+        }
+    </script>
+</body>
+</html>

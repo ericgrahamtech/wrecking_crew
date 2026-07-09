@@ -1,0 +1,27 @@
+# secrets
+.env
+
+# python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+
+# jetbrains / pycharm
+.idea/
+*.iml
+out/
+
+# claude code (machine-local settings)
+.claude/
+
+# os
+.DS_Store
+Thumbs.db
+
+# project
+data/*.parquet
+
+# planning doc
+project_01_focused_plan.md
